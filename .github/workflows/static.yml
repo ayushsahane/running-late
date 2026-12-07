@@ -1,0 +1,33 @@
+name: static-timetables
+
+# Weekly (Sunday 18:17 UTC = early Monday morning in Australia), or run by hand.
+on:
+  schedule:
+    - cron: "17 18 * * 0"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Reload even if the timetable hasn't changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WAREHOUSE: md:running_late
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+      VIC_API_KEY: ${{ secrets.VIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/load_static.py ${{ inputs.force && '--force' || '' }}

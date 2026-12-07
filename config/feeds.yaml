@@ -1,0 +1,61 @@
+# Which live feeds Running Late collects, per city.
+#
+# Every feed is GTFS-Realtime "Trip Updates" (predicted arrival/departure + delay per stop).
+# A broken or renamed URL does NOT stop the other feeds: each run records per-feed
+# health in raw.ingest_runs, so problems show up on the pipeline status page.
+#
+# auth.env    = name of the environment variable / GitHub secret holding the key
+# auth.header = HTTP header the provider expects (value = prefix + key)
+
+cities:
+  adelaide:
+    name: Adelaide
+    timezone: Australia/Adelaide
+    attribution: "Adelaide Metro - Department for Infrastructure and Transport, South Australia (CC BY)"
+    feeds:
+      - id: adelaide_all          # buses, trains and trams in one feed; mode comes from static GTFS
+        mode: mixed
+        url: https://gtfs.adelaidemetro.com.au/v1/realtime/trip_updates
+    static:
+      load_stop_times: true       # Adelaide gets the stop-level "trip reliability" feature
+      version_url: https://gtfs.adelaidemetro.com.au/v1/static/latest/version.txt
+      sources:
+        - url: https://gtfs.adelaidemetro.com.au/v1/static/latest/google_transit.zip
+
+  sydney:
+    name: Sydney
+    timezone: Australia/Sydney
+    attribution: "Transport for NSW (CC BY 4.0)"
+    auth: {env: TFNSW_API_KEY, header: Authorization, prefix: "apikey "}
+    feeds:
+      - {id: sydney_trains,    mode: train,     url: "https://api.transport.nsw.gov.au/v2/gtfs/realtime/sydneytrains"}
+      - {id: sydney_metro,     mode: metro,     url: "https://api.transport.nsw.gov.au/v2/gtfs/realtime/metro"}
+      # Light rail is split into one feed per network (the plain /lightrail URL returns an empty feed)
+      - {id: sydney_lightrail_cbd,       mode: lightrail, url: "https://api.transport.nsw.gov.au/v1/gtfs/realtime/lightrail/cbdandsoutheast"}
+      - {id: sydney_lightrail_parra,     mode: lightrail, url: "https://api.transport.nsw.gov.au/v1/gtfs/realtime/lightrail/parramatta"}
+      - {id: sydney_buses,     mode: bus,       url: "https://api.transport.nsw.gov.au/v1/gtfs/realtime/buses"}
+    static:
+      load_stop_times: false
+      sources:
+        - url: https://api.transport.nsw.gov.au/v1/gtfs/schedule/sydneytrains
+        - url: https://api.transport.nsw.gov.au/v2/gtfs/schedule/metro
+        - url: https://api.transport.nsw.gov.au/v1/gtfs/schedule/lightrail
+        - url: https://api.transport.nsw.gov.au/v1/gtfs/schedule/buses
+
+  melbourne:
+    name: Melbourne
+    timezone: Australia/Melbourne
+    attribution: "Department of Transport and Planning, Victoria (CC BY 4.0)"
+    # The new portal uses Ocp-Apim-Subscription-Key; older docs say KeyID. Both are sent.
+    auth: {env: VIC_API_KEY, header: Ocp-Apim-Subscription-Key, extra_headers: [KeyID]}
+    feeds:
+      - {id: melbourne_trains, mode: train, url: "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/metro/trip-updates"}
+      - {id: melbourne_trams,  mode: tram,  url: "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/tram/trip-updates"}
+      - {id: melbourne_buses,  mode: bus,   url: "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/bus/trip-updates"}
+    static:
+      load_stop_times: false
+      sources:
+        # One big zip with a folder per mode, each holding its own google_transit.zip
+        - url: https://data.ptv.vic.gov.au/downloads/gtfs.zip
+          inner: ["2/google_transit.zip", "3/google_transit.zip", "4/google_transit.zip"]
+          no_auth: true

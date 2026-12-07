@@ -1,0 +1,32 @@
+name: collect
+
+# Every 10 minutes (minutes 4, 14, 24...: avoids the busy top of the hour on GitHub).
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      WAREHOUSE: md:running_late
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+      VIC_API_KEY: ${{ secrets.VIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/collect.py
