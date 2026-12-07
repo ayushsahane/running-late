@@ -126,13 +126,21 @@ def load_city(con, city: str, force: bool = False, log=print) -> str:
 
     tmp = Path(tempfile.mkdtemp(prefix=f"gtfs_{city}_"))
     try:
-        downloads = []
+        downloads, skipped = [], []
         for i, src in enumerate(cfg["static"]["sources"]):
             src_headers = {} if src.get("no_auth") else headers
             if missing and not src.get("no_auth"):
                 return f"{city}: skipped, missing API key {missing}"
             log(f"  downloading {src['url']}")
-            downloads.append((src, download(src["url"], src_headers, tmp / f"src{i}.zip")))
+            path = download(src["url"], src_headers, tmp / f"src{i}.zip")
+            if not zipfile.is_zipfile(path):            # e.g. an error page instead of a timetable
+                head = path.read_bytes()[:120].decode("utf-8", "replace").replace("\n", " ")
+                log(f"  SKIPPED (not a zip file): {src['url']}\n    starts with: {head!r}")
+                skipped.append(src["url"])
+                continue
+            downloads.append((src, path))
+        if not downloads:
+            raise ValueError(f"no valid timetable downloads for {city}")
         if version is None:
             version = remote_version(cfg, headers, [p for _, p in downloads])
             if not force and version == current_version(con, city):
@@ -149,6 +157,7 @@ def load_city(con, city: str, force: bool = False, log=print) -> str:
                     [city, version, datetime.now(timezone.utc), ",".join(sorted(loaded))])
         counts = {t: con.execute(f"SELECT count(*) FROM raw.gtfs_{t} WHERE city = ?", [city]).fetchone()[0]
                   for t in sorted(loaded)}
-        return f"{city}: loaded timetable {version}: " + ", ".join(f"{t}={n:,}" for t, n in counts.items())
+        note = f" (skipped {len(skipped)} bad download(s))" if skipped else ""
+        return f"{city}: loaded timetable {version}{note}: " + ", ".join(f"{t}={n:,}" for t, n in counts.items())
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
