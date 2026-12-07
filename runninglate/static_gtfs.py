@@ -43,6 +43,7 @@ def ensure_tables(con) -> None:
 def download(url: str, headers: dict, dest: Path) -> Path:
     with requests.get(url, headers={"User-Agent": USER_AGENT, **headers}, stream=True, timeout=300) as r:
         r.raise_for_status()
+        r.raw.decode_content = True          # undo HTTP gzip compression (Transport for NSW uses it)
         with open(dest, "wb") as f:
             shutil.copyfileobj(r.raw, f, length=1 << 20)
     return dest
