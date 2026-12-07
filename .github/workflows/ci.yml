@@ -7,7 +7,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -15,4 +15,9 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m pytest -q
+      - name: Unit tests
+        run: python -m pytest -q
+      - name: dbt build on a fake warehouse (every model + data test)
+        run: |
+          python scripts/make_sample_data.py
+          cd transform && WAREHOUSE=../data/sample.duckdb dbt build --profiles-dir .

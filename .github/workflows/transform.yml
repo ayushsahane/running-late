@@ -1,0 +1,40 @@
+name: transform
+
+# Rebuilds the dbt warehouse (incremental) and runs all data tests.
+# Triggered every 2 hours by cron-job.org (GitHub's own schedule below is a backup).
+on:
+  schedule:
+    - cron: "37 */2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: transform
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WAREHOUSE: md:running_late
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      DBT_PROFILES_DIR: .
+    defaults:
+      run:
+        working-directory: transform
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r ../requirements.txt
+      - name: Check the collector is delivering (warns, never blocks the build)
+        run: dbt source freshness || echo "::warning::Live data is stale - check the collect workflow"
+      - name: Build models + run data tests
+        run: dbt build
+      - name: Prune old raw data (keeps storage in the free tier)
+        run: dbt run-operation prune_old_data

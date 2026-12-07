@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: fct_stop_events
+    description: >
+      One row per trip arriving at a stop (best observation = the one closest to arrival).
+      Delay comes from the feed, or for Adelaide from predicted minus timetabled time.
+      On time = between 1 min early and 5 min late (one definition for every city).
+    columns:
+      - name: city
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('cities'), field: city}}
+      - name: mode
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: ['bus', 'train', 'metro', 'tram', 'ferry', 'other']}}
+      - name: service_date
+        data_tests: [not_null]
+      - name: trip_id
+        data_tests: [not_null]
+      - name: stop_id
+        data_tests: [not_null]
+      - name: delay_s
+        data_tests: [not_null]
+      - name: local_hour
+        data_tests:
+          - accepted_values: {arguments: {values: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]}}
+
+  - name: fct_trip_status
+    description: One row per trip per service day, with whether it was reported cancelled.
+    columns:
+      - name: trip_id
+        data_tests: [not_null]
+
+  - name: mart_route_daily
+    description: Punctuality per route per service day. Full history.
+    columns:
+      - name: on_time_pct
+        data_tests: [not_null]
+  - name: mart_city_daily
+    description: Punctuality per city and mode per service day. Full history.
+  - name: mart_route_patterns
+    description: Punctuality per route by day type (weekday/saturday/sunday) and hour, last 28 days.
+  - name: mart_city_hourly
+    description: Punctuality per city and mode by day type and hour, last 28 days.
+  - name: mart_route_league
+    description: Route league table, last 7 days. Only routes with 30+ observations are ranked.
+  - name: mart_stop_patterns
+    description: Adelaide only. Punctuality per route at each stop by day type and hour, last 28 days.
+  - name: mart_feed_health
+    description: Collector status per feed (ok / degraded / down), success rate and freshness.
+    columns:
+      - name: feed_id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values: {arguments: {values: ['ok', 'degraded', 'down']}}
+  - name: mart_data_quality
+    description: Coverage, timetable matching and suspect delays per feed per day, last 14 days.
+  - name: live_vehicles
+    description: Every running trip in each feed's latest snapshot (last 30 min), placed at its next stop.

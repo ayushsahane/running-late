@@ -1,0 +1,9 @@
+# WAREHOUSE=md:running_late -> MotherDuck (MOTHERDUCK_TOKEN read from the environment)
+# unset                     -> local development file data/dev.duckdb
+running_late:
+  target: main
+  outputs:
+    main:
+      type: duckdb
+      path: "{{ env_var('WAREHOUSE', '../data/dev.duckdb') }}"
+      threads: 4

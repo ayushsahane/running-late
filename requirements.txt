@@ -1,7 +1,7 @@
 # Collector + static loader
 duckdb==2.0.1            # MotherDuck supports DuckDB clients up to 2.0.1 (checked Dec 2026)
-gtfs-realtime-bindings==3.0.0
-protobuf==7.36.2
+gtfs-realtime-bindings==2.2.0  # 3.x needs protobuf 7, which dbt does not support yet
+protobuf==6.33.6
 pyarrow==26.0.1
 requests==2.34.2
 PyYAML==6.0.4
@@ -9,3 +9,7 @@ python-dotenv==1.2.4
 
 # Tests
 pytest==9.2.0
+
+# Warehouse transformations
+dbt-core==1.12.8
+dbt-duckdb==1.11.1

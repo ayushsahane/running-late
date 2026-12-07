@@ -1,0 +1,15 @@
+version: 2
+models:
+  - name: stg_observations
+    description: Live observations, de-duplicated, with service date.
+    columns:
+      - name: service_date
+        data_tests: [not_null]
+  - name: stg_routes
+    columns:
+      - name: route_id
+        data_tests: [not_null]
+  - name: stg_stops
+  - name: stg_trips
+  - name: stg_stop_times
+  - name: stg_ingest_runs

@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: Append-only tables written by scripts/collect.py and scripts/load_static.py
+    tables:
+      - name: trip_observations
+        description: One row per running trip per snapshot (next upcoming stop + delay)
+        loaded_at_field: fetched_at
+        freshness:
+          warn_after: {count: 30, period: minute}
+          error_after: {count: 3, period: hour}
+      - name: ingest_runs
+        description: One row per feed per collector run (health log)
+      - name: gtfs_routes
+      - name: gtfs_trips
+      - name: gtfs_stops
+      - name: gtfs_stop_times
+      - name: static_versions

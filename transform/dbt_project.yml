@@ -1,0 +1,37 @@
+name: running_late
+version: "1.0.0"
+config-version: 2
+profile: running_late
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  on_time_early_s: 60          # up to 1 min early still counts as on time
+  on_time_late_s: 300          # less than 5 min late counts as on time
+  valid_delay_min_s: -1800     # delays outside -30 min .. +120 min are treated as data errors
+  valid_delay_max_s: 7200
+  reprocess_days: 2            # incremental models rebuild the last N service days each run
+  report_window_days: 28       # window for hourly patterns / league tables
+  fct_retention_days: 90       # stop events older than this are pruned (daily marts keep history)
+  raw_retention_days: 45       # raw observations older than this are pruned
+
+models:
+  running_late:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+seeds:
+  running_late:
+    +schema: staging
