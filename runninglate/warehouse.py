@@ -11,6 +11,7 @@ dbt builds everything else from these.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import duckdb
@@ -89,3 +90,15 @@ def record_run(con, run_id: str, res, rows_written: int, skipped: bool) -> None:
         [run_id, res.feed.city, res.feed.id, res.fetched_at, res.feed_ts, res.http_status,
          res.n_bytes, res.latency_ms, res.entities, res.trip_updates, rows_written, skipped,
          res.error])
+
+
+def exit_now(code: int) -> None:
+    """Exit without Python's interpreter teardown.
+
+    The MotherDuck extension can crash (segfault) while its background threads are torn
+    down at interpreter exit, after all work is done. Everything is already committed and
+    the connection closed, so skip the teardown and return the real exit code.
+    """
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)

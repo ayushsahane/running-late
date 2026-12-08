@@ -41,4 +41,5 @@ def main(path: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "transform/target/run_results.json"))
+    from runninglate.warehouse import exit_now
+    exit_now(main(sys.argv[1] if len(sys.argv) > 1 else "transform/target/run_results.json"))

@@ -143,4 +143,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    from runninglate.warehouse import exit_now
     main()
+    exit_now(0)

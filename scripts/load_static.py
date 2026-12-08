@@ -40,4 +40,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    from runninglate.warehouse import exit_now
+    exit_now(main())
