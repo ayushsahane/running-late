@@ -13,3 +13,4 @@ logs/
 transform/.user.yml
 web/node_modules/
 web/dist/
+*.tsbuildinfo

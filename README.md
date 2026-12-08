@@ -62,16 +62,37 @@ Transport Vic ──┘   load_static.py weekly (timetables) ──────�
 - **pytest** covers feed parsing, warehouse loading, every API endpoint, Journey planning, the SQL guard (blocks writes, file reads, system tables, multiple statements) and the agent's retry flow with a fake model
 - **CI** builds a synthetic warehouse, runs dbt and pytest, and builds the web app on every push
 
-## Run it
+## Running it locally
 
-See [SETUP_MAC.md](SETUP_MAC.md). Quick look with fake data, no keys needed:
+Requires Python 3.13 and Node 22.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cd web && npm install && cd ..
+```
+
+**Try it with synthetic data** (no keys or accounts needed):
 
 ```bash
 python scripts/make_sample_data.py
 cd transform && WAREHOUSE=../data/sample.duckdb dbt build --profiles-dir . && cd ..
-cd web && npm install && npm run build && cd ..
+cd web && npm run build && cd ..
 WAREHOUSE=data/sample.duckdb uvicorn api.main:app --port 8000
 ```
+
+**Run against live feeds:** copy `.env.example` to `.env` and fill in the keys below, then
+`python scripts/load_static.py`, `python scripts/collect.py` and `dbt build` in `transform/`.
+
+| Variable | Used for |
+|---|---|
+| `TFNSW_API_KEY` | Transport for NSW Open Data Hub (free account) |
+| `VIC_API_KEY` | Transport Victoria Open Data Portal (free account) |
+| `MOTHERDUCK_TOKEN` | MotherDuck warehouse; omit to use a local DuckDB file |
+| `WAREHOUSE` | `md:running_late` for MotherDuck, or a path to a `.duckdb` file |
+| `GEMINI_API_KEY` | The Ask page (Google AI Studio) |
+
+Adelaide Metro's feeds need no key. The GitHub Actions workflows read the same values from repository secrets.
 
 ## Data sources and licences
 
