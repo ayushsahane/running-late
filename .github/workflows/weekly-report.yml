@@ -1,0 +1,41 @@
+name: weekly-report
+
+# Every Monday morning (Adelaide): writes reports/<date>.md and commits it.
+# The commit also counts as repository activity, so GitHub never pauses the
+# scheduled workflows for being inactive.
+on:
+  schedule:
+    - cron: "23 21 * * 0"        # Sunday 21:23 UTC = Monday ~7:53 am Adelaide
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-report
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WAREHOUSE: md:running_late
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/weekly_report.py
+      - name: Commit the report
+        run: |
+          git config user.name "running-late-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Weekly report $(date -u +%Y-%m-%d)"
+          git pull --rebase
+          git push

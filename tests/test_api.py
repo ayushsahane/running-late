@@ -95,3 +95,34 @@ def test_journey_validation(client):
     assert client.get(f"/api/journey?from={a}&to=nope").status_code == 404
     assert client.get(f"/api/journey?from={a}&to={b}&arrive_by=25:00").status_code == 400
     assert client.get(f"/api/journey?from={a}&to={b}&day=holiday").status_code == 422
+
+
+def test_head_request_on_homepage(client):
+    # uptime monitors often use HEAD
+    assert client.head("/").status_code in (200, 404)
+
+
+def test_refresh_skips_when_warehouse_unchanged(tmp_path):
+    import shutil
+
+    import duckdb
+
+    from api.store import Store
+    db = tmp_path / "wh.duckdb"
+    shutil.copy(SAMPLE, db)
+    con = duckdb.connect(str(db))
+    con.execute("create table raw.dbt_runs (finished_at timestamptz, tests integer)")
+    con.execute("insert into raw.dbt_runs values (now(), 1)")
+    con.close()
+    import os
+    os.environ["WAREHOUSE"] = str(db)
+    try:
+        s = Store()
+        s.refresh()
+        first = s.con
+        s.refresh()                       # same build -> same cache object
+        assert s.con is first
+        s.refresh(force=True)
+        assert s.con is not first
+    finally:
+        os.environ["WAREHOUSE"] = str(SAMPLE)

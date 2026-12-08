@@ -6,7 +6,9 @@ Running Late collects live GTFS-Realtime data from all three cities every 10 min
 a tested warehouse of how late every route actually runs, and answers the question commuters
 care about: *which bus do I need to catch to get there on time?*
 
-**Live site:** _coming soon_ · **Built by** [Ayush Sahane](https://ayushsahane.vercel.app)
+**Live site:** [running-late.onrender.com](https://running-late.onrender.com) · **Weekly reports:** [reports/](reports/) · **Built by** [Ayush Sahane](https://ayushsahane.vercel.app)
+
+> Hosted on a free plan: if the site has been idle it can take up to a minute to wake up.
 
 ## What it does
 
@@ -27,8 +29,9 @@ Adelaide Metro ─┐   cron-job.org ─▶ GitHub Actions                 Mothe
 Transport NSW ──┼─▶ collect.py every 10 min ─────────────────▶ raw.trip_observations, raw.ingest_runs
 Transport Vic ──┘   load_static.py weekly (timetables) ──────▶ raw.gtfs_*
                     dbt build every 2 h (57 models + tests) ─▶ staging ▶ intermediate ▶ marts
+                    weekly_report.py every Monday ──▶ reports/<date>.md (committed)
                                                                        │
-                     FastAPI + in-memory DuckDB serving cache ◀────────┘ (copied every 30 min)
+                     FastAPI + in-memory DuckDB serving cache ◀────────┘ (re-copied after each build)
                        ├─ React dashboard (Vite, Leaflet, Recharts)
                        └─ /api/ask ─▶ Gemini ─▶ guarded SELECT on the cache only
 ```
@@ -38,7 +41,7 @@ Transport Vic ──┘   load_static.py weekly (timetables) ──────�
 - **One definition of "on time" for every city:** between 1 min early and 5 min late. Adelaide's feed has no delays, so they're computed from predicted arrival minus the static timetable.
 - **Every fetch is logged** (HTTP status, latency, feed timestamp, error), so outages are measured, not silently missing.
 - **Incremental dbt models** reprocess only the last 2 service days; a retention macro keeps storage inside the free tier for good.
-- **The website never queries the warehouse per page view.** Summary tables are copied into an in-memory DuckDB every 30 minutes, so the site is fast and costs nothing in warehouse compute.
+- **The website never queries the warehouse per page view.** Summary tables are copied into an in-memory DuckDB, and only after a new dbt build (a one-row check every 15 minutes), so the site is fast and uses almost no warehouse compute.
 - **The AI can only read.** It sees column descriptions, not data. Its SQL must be a single SELECT over approved summary tables (checked by DuckDB's parser plus a deny-list). It runs on the cache with external access switched off, a 5 s timeout and a 200-row cap. A bad query gets one retry with the error.
 
 ## How Journey works

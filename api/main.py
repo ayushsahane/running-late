@@ -276,7 +276,7 @@ def ask(q: Question):
         raise HTTPException(422, str(exc))
 
 
-@app.get("/{path:path}", include_in_schema=False)
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 def spa(path: str):
     if path.startswith("api/"):
         raise HTTPException(404, "Not found")
