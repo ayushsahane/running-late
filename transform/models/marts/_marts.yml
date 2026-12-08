@@ -60,3 +60,5 @@ models:
     description: Coverage, timetable matching and suspect delays per feed per day, last 14 days.
   - name: live_vehicles
     description: Every running trip in each feed's latest snapshot (last 30 min), placed at its next stop.
+  - name: mart_city_summary
+    description: Headline punctuality per city (per mode and 'all'), last 7 days.

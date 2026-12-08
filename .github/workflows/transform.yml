@@ -36,5 +36,8 @@ jobs:
         run: dbt source freshness || echo "::warning::Live data is stale - check the collect workflow"
       - name: Build models + run data tests
         run: dbt build
+      - name: Record the result for the status page
+        if: always()
+        run: python ../scripts/record_dbt_run.py target/run_results.json
       - name: Prune old raw data (keeps storage in the free tier)
         run: dbt run-operation prune_old_data

@@ -11,3 +11,5 @@ transform/logs/
 transform/dbt_packages/
 logs/
 transform/.user.yml
+web/node_modules/
+web/dist/

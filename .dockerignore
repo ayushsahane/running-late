@@ -1,0 +1,12 @@
+.env
+.venv
+data
+transform
+tests
+scripts
+runninglate
+web/node_modules
+web/dist
+.git
+.github
+**/__pycache__

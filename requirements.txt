@@ -7,8 +7,13 @@ requests==2.34.2
 PyYAML==6.0.4
 python-dotenv==1.2.4
 
+# Website API
+fastapi==0.165.2
+uvicorn==0.56.0
+
 # Tests
 pytest==9.2.0
+httpx2==2.13.1
 
 # Warehouse transformations
 dbt-core==1.12.8

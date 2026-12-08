@@ -11,6 +11,8 @@ with obs as (
     select * from {{ ref('int_observations_enriched') }}
     where not is_cancelled
       and stop_id is not null
+      -- empty positioning runs (Sydney labels them "Non Revenue") aren't passenger services
+      and coalesce(route_name, '') not ilike 'non revenue%'
     {% if is_incremental() %}
       and service_date >= (select max(service_date) from {{ this }}) - {{ var('reprocess_days') - 1 }}
     {% endif %}
