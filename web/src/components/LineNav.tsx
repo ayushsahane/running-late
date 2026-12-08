@@ -2,8 +2,10 @@ import type { Route } from "../router";
 
 const STOPS: { page: Route["page"]; label: string; hint: string }[] = [
   { page: "pulse", label: "Pulse", hint: "Live map and today's headline" },
+  { page: "journey", label: "Journey", hint: "Will my bus get me there on time?" },
   { page: "league", label: "League", hint: "Best and worst routes" },
   { page: "compare", label: "Compare", hint: "City against city" },
+  { page: "ask", label: "Ask", hint: "Ask the data in plain English" },
   { page: "status", label: "Status", hint: "Is the data flowing?" },
 ];
 

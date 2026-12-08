@@ -32,6 +32,11 @@ SERVING_TABLES = {
     "mart_stop_patterns": "",
     "mart_feed_health": "",
     "mart_data_quality": "",
+    # Journey (Adelaide timetable + reliability)
+    "mart_journey_stops": "",
+    "mart_journey_patterns": "",
+    "mart_journey_pattern_stops": "",
+    "mart_journey_departures": "",
 }
 OPTIONAL_RAW = {"dbt_runs": "order by finished_at desc limit 30"}
 
@@ -88,6 +93,9 @@ class Store:
                     pass
             if not loaded:
                 raise RuntimeError("no dbt tables found - run the transform first")
+            # the cache only ever needs its own tables: no files, no network, no settings changes
+            new.execute("SET enable_external_access = false")
+            new.execute("SET lock_configuration = true")
         except Exception as exc:
             new.close()
             self.last_error = f"{type(exc).__name__}: {exc}"[:300]

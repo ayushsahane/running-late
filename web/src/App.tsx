@@ -1,5 +1,7 @@
 import { LineNav } from "./components/LineNav";
+import { Ask } from "./pages/Ask";
 import { Compare } from "./pages/Compare";
+import { Journey } from "./pages/Journey";
 import { League } from "./pages/League";
 import { Pulse } from "./pages/Pulse";
 import { RouteCard } from "./pages/RouteCard";
@@ -17,9 +19,11 @@ export default function App() {
       </div>
       <main id="main">
         {route.page === "pulse" && <Pulse />}
+        {route.page === "journey" && <Journey from={route.from} to={route.to} day={route.day} by={route.by} />}
         {route.page === "league" && <League />}
         {route.page === "route" && <RouteCard city={route.city} routeId={route.routeId} />}
         {route.page === "compare" && <Compare />}
+        {route.page === "ask" && <Ask />}
         {route.page === "status" && <Status />}
       </main>
       <footer>

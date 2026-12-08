@@ -53,13 +53,14 @@ def build(path: Path, days: int = 2, seed: int = 7) -> None:
                             "VALUES (?, 'sample', ?, ?, ?)", [city, r, f"{i + 1}{feed_id[0].upper()}",
                                                                str(rng.choice(ROUTE_TYPES[mode]))])
             lateness = {r: rng.uniform(-0.5, 4.0) for r in routes}     # some routes are worse than others
+            route_stops = {r: rng.sample(stops, 8) for r in routes}     # each route always serves the same stops
             for d in range(days, -1, -1):
                 service_day = (now.astimezone(tz) - timedelta(days=d)).date()
                 for t in range(30):                                       # 30 trips per feed per day
                     route = routes[t % len(routes)]
                     trip_id = f"{feed_id}-{service_day:%Y%m%d}-{t}"
                     start = datetime.combine(service_day, datetime.min.time(), tz) + timedelta(hours=6 + t * 0.5)
-                    trip_stops = rng.sample(stops, 8)
+                    trip_stops = route_stops[route]
                     con.execute("INSERT INTO raw.gtfs_trips (city, source, route_id, service_id, trip_id, trip_headsign) "
                                 "VALUES (?, 'sample', ?, 'WK', ?, 'City')", [city, route, trip_id])
                     cancelled = rng.random() < 0.03
@@ -93,6 +94,9 @@ def build(path: Path, days: int = 2, seed: int = 7) -> None:
                 runs.append([f"run{k}", city, feed_id, ts, ts if ok else None, 200 if ok else 503, 50_000, 300.0,
                              100, 90, 80 if ok else 0, False, None if ok else "FeedError: HTTP 503"])
 
+    # one weekday+weekend service, valid around today (the Journey timetable reads it)
+    con.execute("INSERT INTO raw.gtfs_calendar VALUES ('adelaide', 'sample', 'WK', '1','1','1','1','1','1','1', ?, ?)",
+                [f"{now - timedelta(days=days + 1):%Y%m%d}", f"{now + timedelta(days=60):%Y%m%d}"])
     insert_observations(con, obs)
     con.executemany("INSERT INTO raw.ingest_runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", runs)
     con.close()

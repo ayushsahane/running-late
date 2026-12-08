@@ -56,3 +56,42 @@ def test_compare_status_live(client):
 def test_spa_paths_cannot_escape(client):
     r = client.get("/../../etc/passwd")
     assert r.status_code in (200, 404) and "root:" not in r.text
+
+
+def _two_stops_on_one_route():
+    import duckdb
+    con = duckdb.connect(str(SAMPLE), read_only=True)
+    try:
+        return con.execute("""
+            select a.stop_id, b.stop_id from marts.mart_journey_pattern_stops a
+            join marts.mart_journey_pattern_stops b on a.pattern_id = b.pattern_id and b.pos = a.pos + 4
+            limit 1""").fetchone()
+    finally:
+        con.close()
+
+
+def test_journey_stop_search(client):
+    hits = client.get("/api/journey/stops?q=Stop 1").json()
+    assert hits and all("stop 1" in h["stop_name"].lower() for h in hits)
+    assert client.get("/api/journey/stops?q=x").json() == []          # too short
+
+
+def test_journey_plan(client):
+    a, b = _two_stops_on_one_route()
+    body = client.get(f"/api/journey?from={a}&to={b}&day=weekday&arrive_by=13:00").json()
+    assert body["options"] and body["options"][0]["ride_min"] > 0
+    plan = body["plan"]
+    assert plan["timetable_choice"] is not None
+    ok = plan["reliable_choice"]
+    if ok:                                    # the reliable bus never leaves after the timetable bus
+        assert ok["board"] <= plan["timetable_choice"]["board"] and plan["extra_min"] >= 0
+    # going backwards along the route has no direct option
+    assert client.get(f"/api/journey?from={b}&to={a}").json()["options"] == []
+
+
+def test_journey_validation(client):
+    a, b = _two_stops_on_one_route()
+    assert client.get(f"/api/journey?from={a}&to={a}").status_code == 400
+    assert client.get(f"/api/journey?from={a}&to=nope").status_code == 404
+    assert client.get(f"/api/journey?from={a}&to={b}&arrive_by=25:00").status_code == 400
+    assert client.get(f"/api/journey?from={a}&to={b}&day=holiday").status_code == 422

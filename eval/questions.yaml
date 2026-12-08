@@ -1,0 +1,118 @@
+# Agent accuracy test set. Each question has a reference query written by hand.
+# The agent's answer counts as correct when every column of the reference result appears
+# in the agent's result with the same values (rounded to 1 decimal), in the same order
+# when `ordered: true`. Extra columns in the agent's result are fine.
+#
+#   python scripts/eval_agent.py            (needs GEMINI_API_KEY and the warehouse)
+
+- id: city_most_punctual
+  question: Which city had the highest share of on-time arrivals in the last 7 days?
+  sql: select city from mart_city_summary where mode = 'all' order by on_time_pct desc limit 1
+
+- id: city_on_time_all
+  question: What was the on-time percentage for each city over the last week?
+  sql: select city, on_time_pct from mart_city_summary where mode = 'all'
+
+- id: trains_by_city
+  question: Compare train punctuality across the three cities this week.
+  sql: select city, on_time_pct from mart_city_summary where mode = 'train'
+
+- id: worst_adelaide_buses
+  question: What are the 5 least punctual ranked bus routes in Adelaide this week?
+  sql: |
+    select route_name from mart_route_league
+    where city = 'adelaide' and mode = 'bus' and is_ranked
+    order by on_time_pct, median_delay_min desc limit 5
+
+- id: best_sydney_routes
+  question: Which 3 ranked Sydney routes were the most punctual in the last 7 days?
+  sql: |
+    select route_name from mart_route_league where city = 'sydney' and is_ranked
+    order by on_time_pct desc limit 3
+
+- id: ranked_count
+  question: How many routes are ranked in Melbourne?
+  sql: select count(*) as ranked_routes from mart_route_league where city = 'melbourne' and is_ranked
+
+- id: early_adelaide
+  question: Which 5 ranked Adelaide routes run early most often?
+  sql: |
+    select route_name from mart_route_league where city = 'adelaide' and is_ranked
+    order by early_pct desc limit 5
+
+- id: sydney_bus_worst_hour
+  question: At what hour of the day are Sydney buses typically latest on weekdays?
+  sql: |
+    select local_hour from mart_city_hourly
+    where city = 'sydney' and mode = 'bus' and day_type = 'weekday'
+    order by median_delay_min desc limit 1
+
+- id: melbourne_trams_sunday
+  question: What is the on-time rate of Melbourne trams on Sundays at 9am?
+  sql: |
+    select on_time_pct from mart_city_hourly
+    where city = 'melbourne' and mode = 'tram' and day_type = 'sunday' and local_hour = 9
+
+- id: adelaide_daily_events
+  question: How many arrivals were observed in Adelaide on each day, all modes together?
+  sql: |
+    select service_date, sum(events) as events from mart_city_daily
+    where city = 'adelaide' group by service_date order by service_date
+  ordered: true
+
+- id: feeds_not_ok
+  question: Which live data feeds are not healthy right now?
+  sql: select feed_id from mart_feed_health where status <> 'ok'
+
+- id: feed_count
+  question: How many live feeds does the project collect from?
+  sql: select count(*) as feeds from mart_feed_health
+
+- id: slowest_feed
+  question: Which feed had the highest average response time in the last 24 hours?
+  sql: select feed_id from mart_feed_health order by avg_latency_ms_24h desc limit 1
+
+- id: p90_worst_city
+  question: Which city has the worst bad-day delay (90th percentile) across all modes this week?
+  sql: select city from mart_city_summary where mode = 'all' order by p90_delay_min desc limit 1
+
+- id: modes_in_sydney
+  question: Which transport modes are covered in Sydney?
+  sql: select distinct mode from mart_city_summary where city = 'sydney' and mode <> 'all'
+
+- id: median_delay_trains
+  question: What is the typical delay of Melbourne trains in the last 7 days?
+  sql: select median_delay_min from mart_city_summary where city = 'melbourne' and mode = 'train'
+
+- id: late_share_buses_adelaide
+  question: What percentage of Adelaide bus arrivals were more than 5 minutes late this week?
+  sql: select late_pct from mart_city_summary where city = 'adelaide' and mode = 'bus'
+
+- id: cancelled_routes
+  question: Which 5 Sydney routes had the most trips reported cancelled in the last 35 days?
+  sql: |
+    select route_name from mart_route_daily where city = 'sydney'
+    group by route_id, route_name
+    having sum(trips_reported_cancelled) > 0
+    order by sum(trips_reported_cancelled) desc limit 5
+
+- id: data_quality_delay_known
+  question: For each feed, what share of observations had a known delay yesterday?
+  sql: |
+    select feed_id, delay_known_pct from mart_data_quality
+    where service_date = current_date - 1
+
+- id: weekday_vs_weekend
+  question: In Adelaide, are buses more punctual on Saturdays or on weekdays? Give the on-time rate for each.
+  sql: |
+    select day_type, round(sum(on_time_pct * events) / sum(events), 1) as on_time_pct
+    from mart_city_hourly where city = 'adelaide' and mode = 'bus' and day_type in ('weekday', 'saturday')
+    group by day_type
+
+- id: unanswerable_fares
+  question: How much does a bus ticket cost in Adelaide?
+  sql: null          # the agent should decline
+
+- id: unanswerable_perth
+  question: How punctual are trains in Perth?
+  sql: null

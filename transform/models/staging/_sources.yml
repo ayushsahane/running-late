@@ -17,4 +17,6 @@ sources:
       - name: gtfs_trips
       - name: gtfs_stops
       - name: gtfs_stop_times
+      - name: gtfs_calendar
+      - name: gtfs_calendar_dates
       - name: static_versions

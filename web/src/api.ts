@@ -74,3 +74,47 @@ export async function get<T>(path: string): Promise<T> {
   }
   return res.json() as Promise<T>;
 }
+
+// ---- Journey ----
+export interface JourneyStop {
+  stop_id: string; stop_code: string | null; stop_name: string; routes: string; n_routes?: number; lat: number; lon: number;
+}
+export interface JourneyChoice {
+  route_name: string; route_color: string | null; mode: string; headsign: string | null;
+  board: string; arrive: string; usually: string | null; bad_day: string | null;
+  on_time_pct: number | null; early_pct: number | null; basis: "stop" | "route_hour" | "route" | null; events: number;
+}
+export interface JourneyPlan {
+  from: JourneyStop; to: JourneyStop; day_type: string; walk_m: number;
+  options: {
+    route_id: string; route_name: string; route_long_name: string | null; mode: string; route_color: string | null;
+    headsign: string | null; board_stop: string; board_stop_id: string; board_walk_m: number;
+    alight_stop: string; alight_stop_id: string; alight_walk_m: number; ride_min: number; trips: number;
+  }[];
+  departures: (JourneyChoice & { pattern_id: string; typical_late_min: number | null; bad_day_late_min: number | null })[];
+  hourly: { hour: number; departures: number; on_time_pct: number; typical_late_min: number; bad_day_late_min: number }[];
+  plan: {
+    arrive_by: string; timetable_choice: JourneyChoice | null; reliable_choice: JourneyChoice | null;
+    extra_min: number | null; has_data: boolean;
+  } | null;
+}
+
+// ---- Ask ----
+export interface AskResult {
+  question: string; answer: string; sql: string | null; columns: string[]; rows: (string | number | boolean | null)[][];
+  chart: { type: "bar" | "line" | "none"; x?: string; y?: string[]; title?: string };
+  truncated: boolean; elapsed_s: number; model: string; cached?: boolean;
+}
+
+export async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const d = (await res.json()).detail;
+      detail = typeof d === "string" ? d : Array.isArray(d) ? "Ask a question between 4 and 300 characters." : detail;
+    } catch { /* not json */ }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}

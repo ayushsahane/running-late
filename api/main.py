@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse, JSONResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -27,6 +28,8 @@ try:
 except ImportError:                                    # pragma: no cover
     pass
 
+from api import journey  # noqa: E402
+from api.agent import Agent, AgentError  # noqa: E402
 from api.store import Store  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -39,6 +42,8 @@ MODES = {"all", "bus", "train", "metro", "tram", "ferry", "other"}
 RATE_PER_MINUTE = int(os.getenv("RATE_PER_MINUTE", "120"))
 
 store = Store()
+agent = Agent(store)
+ASK_PER_MINUTE = int(os.getenv("ASK_PER_MINUTE", "6"))
 
 
 @asynccontextmanager
@@ -57,18 +62,26 @@ app = FastAPI(title="Running Late", version="1.0.0", lifespan=lifespan,
 
 # ---- tiny per-IP rate limit --------------------------------------------------------
 _hits: dict[str, deque] = defaultdict(deque)
+_ask_hits: dict[str, deque] = defaultdict(deque)
+
+
+def _over_limit(bucket: dict[str, deque], ip: str, per_minute: int) -> bool:
+    now, q = time.monotonic(), bucket[ip]
+    while q and now - q[0] > 60:
+        q.popleft()
+    if len(q) >= per_minute:
+        return True
+    q.append(now)
+    return False
 
 
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
-    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+    path = request.url.path
+    if path.startswith("/api/") and path != "/api/health":
         ip = (request.headers.get("x-forwarded-for") or request.client.host or "?").split(",")[0].strip()
-        now, q = time.monotonic(), _hits[ip]
-        while q and now - q[0] > 60:
-            q.popleft()
-        if len(q) >= RATE_PER_MINUTE:
+        if _over_limit(_hits, ip, RATE_PER_MINUTE) or (path == "/api/ask" and _over_limit(_ask_hits, ip, ASK_PER_MINUTE)):
             return JSONResponse({"detail": "Too many requests. Try again in a minute."}, status_code=429)
-        q.append(now)
     return await call_next(request)
 
 
@@ -225,6 +238,44 @@ def live(city: str):
 
 
 # ---- the React app -------------------------------------------------------------------
+@app.get("/api/journey/stops")
+def journey_stops(q: str = Query("", max_length=60)):
+    _need("mart_journey_stops")
+    return journey.search_stops(store, q)
+
+
+@app.get("/api/journey")
+def journey_plan(from_stop: str = Query(..., alias="from", max_length=40),
+                 to_stop: str = Query(..., alias="to", max_length=40),
+                 day: str = Query("weekday", pattern="^(weekday|saturday|sunday)$"),
+                 arrive_by: str | None = Query(None, pattern=r"^\d{1,2}:\d{2}$")):
+    _need(*journey.JOURNEY_TABLES)
+    if from_stop == to_stop:
+        raise HTTPException(400, "Pick two different stops.")
+    try:
+        target = journey.parse_hhmm(arrive_by) if arrive_by else None
+    except ValueError:
+        raise HTTPException(400, "arrive_by must be a time like 08:45.")
+    try:
+        return journey.plan(store, from_stop, to_stop, day, target)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+
+
+class Question(BaseModel):
+    question: str = Field(..., min_length=4, max_length=300)
+
+
+@app.post("/api/ask")
+def ask(q: Question):
+    if store.con is None:
+        raise HTTPException(503, "The data is still loading. Try again in a minute.")
+    try:
+        return agent.ask(q.question)
+    except AgentError as exc:
+        raise HTTPException(422, str(exc))
+
+
 @app.get("/{path:path}", include_in_schema=False)
 def spa(path: str):
     if path.startswith("api/"):

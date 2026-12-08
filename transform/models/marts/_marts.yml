@@ -62,3 +62,28 @@ models:
     description: Every running trip in each feed's latest snapshot (last 30 min), placed at its next stop.
   - name: mart_city_summary
     description: Headline punctuality per city (per mode and 'all'), last 7 days.
+
+  # ---- Journey (Adelaide trip reliability) --------------------------------------
+  - name: int_journey_trips
+    description: Adelaide timetable trips with their stopping pattern id and first departure (seconds after midnight).
+    columns:
+      - name: trip_id
+        data_tests: [unique, not_null]
+  - name: mart_journey_patterns
+    description: One row per Adelaide stopping pattern (route + ordered stops), with headsign and trip count.
+    columns:
+      - name: pattern_id
+        data_tests: [unique, not_null]
+  - name: mart_journey_pattern_stops
+    description: Each pattern's stops in order, with typical seconds from the first stop.
+  - name: mart_journey_departures
+    description: Start times of each pattern's trips by day type, for services running in the next 14 days.
+    columns:
+      - name: day_type
+        data_tests:
+          - accepted_values: {arguments: {values: ['weekday', 'saturday', 'sunday']}}
+  - name: mart_journey_stops
+    description: Adelaide stops with timetabled services and the routes calling there (stop search).
+    columns:
+      - name: stop_id
+        data_tests: [unique, not_null]
