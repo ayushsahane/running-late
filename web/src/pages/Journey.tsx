@@ -268,16 +268,19 @@ function StopPicker({ label, value, placeholder, onPick }:
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [err, setErr] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => { if (value) setText(value.stop_name); }, [value]);
   useEffect(() => {
     window.clearTimeout(timer.current);
-    if (!open || text.trim().length < 2) { setHits([]); return; }
+    if (!open || text.trim().length < 2) { setHits([]); setSearching(false); return; }
+    setSearching(true);
     timer.current = window.setTimeout(() => {
       get<JourneyStop[]>(`/api/journey/stops?q=${encodeURIComponent(text.trim())}`)
         .then((h) => { setHits(h); setActive(0); setErr(null); })
-        .catch((e: Error) => setErr(e.message));
+        .catch((e: Error) => setErr(e.message))
+        .finally(() => setSearching(false));
     }, 200);
     return () => window.clearTimeout(timer.current);
   }, [text, open]);
@@ -309,7 +312,12 @@ function StopPicker({ label, value, placeholder, onPick }:
           ))}
         </ul>
       )}
-      {open && text.trim().length >= 2 && hits.length === 0 && !err && <p className="stop-empty small muted">No matching stops yet…</p>}
+      {open && text.trim().length >= 2 && hits.length === 0 && !err && (
+        <p className="stop-empty small" role="status">
+          {searching ? "Searching…" : <>No stop is called "{text.trim()}". Stops are named after the road they're on,
+            so try the nearest main road (e.g. <b>Anzac Hwy</b>) or the stop number on the sign.</>}
+        </p>
+      )}
       {err && <p className="small bad">{err}</p>}
     </div>
   );

@@ -171,7 +171,8 @@ table.compare td small { display: block; margin-top: .2rem; }
 .stop-list li { display: flex; flex-direction: column; padding: .45rem .7rem .35rem; cursor: pointer; }
 .stop-list li small { color: var(--ink-2); }
 .stop-list li.active { background: var(--paper-2); }
-.stop-empty { position: absolute; top: 100%; margin: .3rem 0 0; }
+.stop-empty { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: .25rem 0 0; padding: .55rem .7rem .45rem;
+  background: var(--white); border: 2px solid var(--ink); border-radius: var(--radius-s); color: var(--ink-2); }
 
 .answer { margin: 2rem 0 1rem; max-width: 46rem; border-left: 6px solid var(--amber); padding-left: 1rem; }
 .answer-good { border-color: var(--on-time); }

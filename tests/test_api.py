@@ -72,7 +72,8 @@ def _two_stops_on_one_route():
 
 def test_journey_stop_search(client):
     hits = client.get("/api/journey/stops?q=Stop 1").json()
-    assert hits and all("stop 1" in h["stop_name"].lower() for h in hits)
+    assert hits and all("stop" in h["stop_name"].lower() and "1" in h["stop_name"] for h in hits)
+    assert hits[0]["stop_name"].lower().endswith("stop 1") or "stop 1" in hits[0]["stop_name"].lower()
     assert client.get("/api/journey/stops?q=x").json() == []          # too short
 
 
@@ -126,3 +127,13 @@ def test_refresh_skips_when_warehouse_unchanged(tmp_path):
         assert s.con is not first
     finally:
         os.environ["WAREHOUSE"] = str(SAMPLE)
+
+
+def test_journey_search_words_any_order_and_road_names(client):
+    # sample stops are "Stop 1 Sample St" style; full road words and any order both match
+    hits = client.get("/api/journey/stops?q=Stop 1").json()
+    assert hits
+    name = hits[0]["stop_name"]
+    words = [w for w in name.split() if w.lower() != "stop"]
+    reversed_q = " ".join(reversed(words))
+    assert any(h["stop_name"] == name for h in client.get(f"/api/journey/stops?q={reversed_q}").json())

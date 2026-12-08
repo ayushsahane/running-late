@@ -17,6 +17,7 @@ How it works
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 WALK_M = 300            # stops within this distance of the chosen stop count as the same stop
@@ -48,18 +49,37 @@ def parse_hhmm(text: str) -> int:
     return h * 3600 + m * 60
 
 
+# Adelaide Metro abbreviates road types in stop names ("North Tce", "Anzac Hwy")
+_ROAD_WORDS = {"street": "st", "road": "rd", "terrace": "tce", "avenue": "ave", "highway": "hwy",
+               "parade": "pde", "drive": "dr", "place": "pl", "court": "ct", "crescent": "cres",
+               "boulevard": "blvd", "square": "sq", "lane": "la", "grove": "gr", "mount": "mt"}
+
+
 def search_stops(store, q: str, limit: int = 12) -> list[dict]:
+    """Stops whose name contains every word typed (any order), or a stop code / route name."""
     q = q.strip()
     if len(q) < 2:
         return []
-    like = f"%{q}%"
-    return store.query("""
+    words = re.findall(r"[a-z]+|[0-9]+", q.lower())[:6]          # "stop4" -> stop, 4
+    if not words:
+        return []
+    conds, params = [], []
+    for w in words:
+        alt = _ROAD_WORDS.get(w)
+        if alt:
+            conds.append("(stop_name ilike ? or stop_name ilike ?)")
+            params += [f"%{w}%", f"%{alt}%"]
+        else:
+            conds.append("stop_name ilike ?")
+            params.append(f"%{w}%")
+    return store.query(f"""
         select stop_id, stop_code, stop_name, routes, n_routes, lat, lon
         from mart_journey_stops
-        where stop_name ilike ? or coalesce(stop_code, '') = ?
+        where ({' and '.join(conds)})
+           or coalesce(stop_code, '') = ?
            or list_contains(string_split(upper(routes), ', '), upper(?))
         order by (stop_name ilike ?) desc, n_routes desc, stop_name
-        limit ?""", [like, q, q, like, limit])
+        limit ?""", [*params, q, q, f"%{q}%", limit])
 
 
 def _options(store, from_id: str, to_id: str) -> list[dict]:
