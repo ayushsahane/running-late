@@ -30,3 +30,27 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python scripts/collect.py
+
+  # Keeps the two Render free websites (Running Late, Compass) awake 8am–7pm Adelaide time.
+  # Render's free plan sleeps after 15 min idle; this job runs every 10 min with the collector.
+  # Uses a JSON request and a long timeout, so a sleeping site is woken up instead of
+  # answering with Render's loading page. It never fails the workflow.
+  keep-awake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    continue-on-error: true
+    steps:
+      - name: Ping the websites during the day
+        run: |
+          hour=$(TZ=Australia/Adelaide date +%-H)
+          if [ "$hour" -lt 8 ] || [ "$hour" -ge 19 ]; then
+            echo "Outside 8am-7pm Adelaide ($hour:00): letting the sites sleep."; exit 0
+          fi
+          for url in https://running-late.onrender.com/api/health https://compass-uni-us.onrender.com/api/health; do
+            for attempt in 1 2 3; do
+              code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 100 -H "Accept: application/json" "$url" || true)
+              echo "$url attempt $attempt: HTTP $code"
+              [ "$code" = "200" ] && break
+              sleep 15
+            done
+          done
