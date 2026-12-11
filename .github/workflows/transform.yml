@@ -1,10 +1,10 @@
 name: transform
 
 # Rebuilds the dbt warehouse (incremental) and runs all data tests.
-# Triggered every 2 hours by cron-job.org (GitHub's own schedule below is a backup).
+# Triggered every 4 hours by cron-job.org (GitHub's own schedule below is a backup).
 on:
   schedule:
-    - cron: "37 */2 * * *"
+    - cron: "37 */4 * * *"
   workflow_dispatch:
 
 concurrency:
